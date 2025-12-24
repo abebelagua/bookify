@@ -1,0 +1,91 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String?
+  timezone      String    @default("UTC")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  availabilities Availability[]
+  bookings       Booking[]
+  calendarAccounts CalendarAccount[]
+
+  @@map("users")
+}
+
+model Availability {
+  id          String   @id @default(uuid())
+  userId      String
+  dayOfWeek   Int      // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  startTime   String   // Format: "HH:mm" (e.g., "09:00")
+  endTime     String   // Format: "HH:mm" (e.g., "17:00")
+  duration    Int      @default(30) // Duration in minutes
+  buffer      Int      @default(0) // Buffer time in minutes between bookings
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("availabilities")
+}
+
+model Booking {
+  id          String   @id @default(uuid())
+  userId      String   // Host user ID
+  guestEmail  String
+  guestName   String?
+  startAt     DateTime // UTC
+  endAt       DateTime // UTC
+  timezone    String   // Guest timezone
+  status      BookingStatus @default(PENDING)
+  calendarEventId String? // Google Calendar event ID
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startAt])
+  @@index([guestEmail])
+  @@map("bookings")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model CalendarAccount {
+  id            String   @id @default(uuid())
+  userId        String
+  provider      String   // "google" | "outlook"
+  accessToken   String   @db.Text
+  refreshToken  String?  @db.Text
+  expiresAt     DateTime?
+  calendarId    String?  // Specific calendar ID if needed
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@map("calendar_accounts")
+}
+
